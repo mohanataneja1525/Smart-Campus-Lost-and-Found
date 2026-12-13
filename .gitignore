@@ -1,0 +1,24 @@
+# Local database credentials (NEVER commit actual credentials)
+db.properties
+
+# Compiled Java output
+out/
+*.class
+
+# Logs and generated runtime exports
+*.log
+data/exports/
+data/logs/
+
+# Local database records
+data/store/
+
+# Old Swing backup project (not part of current console version)
+backup_swing_mysql/
+
+# IDE / OS files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
