@@ -1,6 +1,6 @@
 # UML Class Diagram
 
-Derived directly from the implemented Java classes and interfaces in `src/models/`, `src/generics/`, `src/dao/`, `src/services/`, `src/threads/`, and `src/gui/`.
+Derived directly from the implemented Java classes and interfaces in `src/models/`, `src/generics/`, `src/dao/`, `src/services/`, `src/threads/`, `src/filehandling/`, and `src/console/`.
 
 ---
 
@@ -37,6 +37,7 @@ classDiagram
         -String passwordHash
         -UserRole role
         -String phone
+        -LocalDateTime createdAt
         +getDashboardTitle()* String
         +canVerifyClaims()* boolean
         +generateSummary() String
@@ -61,8 +62,9 @@ classDiagram
         -String category
         -String description
         -String location
-        -Date eventDate
+        -LocalDate eventDate
         -ItemStatus status
+        -LocalDateTime createdAt
         +matchesKeyword(String keyword) boolean
         +matchesKeyword(String keyword, boolean searchDescription) boolean
         +compareTo(CampusItem other) int
@@ -75,6 +77,16 @@ classDiagram
         -String storageLocation
         -Boolean handedToSecurity
         +getReportType() String
+    }
+    class PublicFoundItemView {
+        -int foundId
+        -String itemName
+        -String category
+        -String approximateLocation
+        -LocalDate foundDate
+        -ItemStatus status
+        +fromFoundItem(FoundItem item)$ PublicFoundItemView
+        +matchesKeyword(String keyword) boolean
     }
 
     class MatchResult {
@@ -117,6 +129,7 @@ classDiagram
     Comparable <|.. CampusItem
     CampusItem <|-- LostItem
     CampusItem <|-- FoundItem
+    Searchable <|.. PublicFoundItemView
 
     Reportable <|.. MatchResult
     Comparable <|.. MatchResult
@@ -136,15 +149,17 @@ classDiagram
 
 ---
 
-## 2. Services, DAOs, Generics & GUI Wiring
+## 2. Services, DAOs, Generics & Console Wiring
 
 ```mermaid
 classDiagram
     class BaseDAO {
         <<abstract>>
-        #executeInsertAndGetId(PreparedStatement ps, String entityName) int
-        #existsByQuery(PreparedStatement ps) boolean
-        #wrapSqlException(String action, SQLException e) DatabaseException
+        #File storageFile
+        #readAllLines() List~String~
+        #writeAllLines(List~String~ lines) void
+        #joinCells(String... values) String
+        #splitCells(String line) List~String~
     }
     class UserDAO
     class LostItemDAO
@@ -172,7 +187,8 @@ classDiagram
 
     Repository <|.. InMemoryItemRepository
 
-    class AppContext {
+    class ConsoleApp {
+        -Scanner scanner
         -CampusDataCache cache
         -AuthService authService
         -ItemService itemService
@@ -181,18 +197,20 @@ classDiagram
         -ItemStreamService streamService
         -ReportService reportService
         -CsvHandler csvHandler
-        -ReportFileExporter reportFileExporter
+        -ReportFileExporter reportExporter
+        -ByteStreamBackupUtil backupUtil
         -ActivityLogger activityLogger
         -ThreadCoordinator threadCoordinator
+        +run() void
     }
 
-    AppContext --> AuthService
-    AppContext --> ItemService
-    AppContext --> MatchingService
-    AppContext --> ClaimService
-    AppContext --> ItemStreamService
-    AppContext --> ReportService
-    AppContext --> ThreadCoordinator
+    ConsoleApp --> AuthService
+    ConsoleApp --> ItemService
+    ConsoleApp --> MatchingService
+    ConsoleApp --> ClaimService
+    ConsoleApp --> ItemStreamService
+    ConsoleApp --> ReportService
+    ConsoleApp --> ThreadCoordinator
 
     AuthService --> UserDAO
     ItemService --> LostItemDAO
@@ -205,4 +223,5 @@ classDiagram
     ClaimService --> LostItemDAO
     ClaimService --> MatchDAO
     ClaimService --> NotificationDAO
+    ClaimService --> UserDAO
 ```

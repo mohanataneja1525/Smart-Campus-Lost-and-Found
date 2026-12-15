@@ -10,6 +10,7 @@ import models.Admin;
 import models.Student;
 import models.User;
 import utilities.PasswordUtil;
+import utilities.ValidationUtil;
 
 /**
  * Handles user registration, PBKDF2 password verification, and role-based access control.
@@ -104,8 +105,6 @@ public class AuthService {
     }
 
     private void validatePlainPassword(String plainPassword) {
-        if (plainPassword == null || plainPassword.length() < 6) {
-            throw new IllegalArgumentException("Password must be at least 6 characters long.");
-        }
+        ValidationUtil.validatePlainPassword(plainPassword);
     }
 }

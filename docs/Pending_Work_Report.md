@@ -1,31 +1,21 @@
-# Pending Work, Known Limitations & Future Enhancements
+# Known Limitations & Future Enhancements
 
 ---
 
 ## 1. Known Limitations & Architectural Notes
 
-1. **Matching Algorithm Scope:** `MatchingService` uses rule-based String normalization, Jaccard token overlap, category matching, and date proximity (`0–100` points). It does not support photo similarity or fuzzy phonetic spelling correction.
-2. **Notification Worker vs. Direct DAO Persistence:** `AppContext` starts `NotificationConsumerThread` (`NotificationBroker`) for asynchronous notification queuing/activity tracking, while `ClaimService` writes claim notifications directly via `NotificationDAO` inside claim submission/verification transactions so notifications appear immediately in MySQL.
-3. **Admin Provisioning:** Public self-registration in `RegisterFrame` only registers `STUDENT` accounts (`AuthService.registerStudent`). New `ADMIN` accounts are provisioned via `sql/schema.sql` or `AuthService.registerAdmin(...)` for security.
-4. **Swing Look & Feel / Desktop Constraint:** Requires a desktop JVM display session and local/network connectivity to MySQL 8.0 configured in `db.properties`.
-5. **Runtime Config Integration:** `TokenConfigParser` demonstrates `StreamTokenizer` parsing on config files, while `MatchingService` uses fixed compile-time weights (`30 / 25 / 25 / 20`) for predictable evaluation scoring.
+1. **Single-Process Local File Persistence:** All data is persisted in UTF-8 pipe-delimited `.dat` files under `data/store/*.dat` (`BaseDAO`). This eliminates external database setup for viva evaluation, but concurrent multi-JVM processes writing to the same `.dat` files are not supported.
+2. **Matching Algorithm Scope:** `MatchingService` uses rule-based String normalization, Jaccard token overlap, category matching, and date proximity (`0–100` points). It does not support image comparison or phonetic spelling correction.
+3. **Notification Worker vs. Direct DAO Persistence:** `ConsoleApp` starts `NotificationConsumerThread` (`NotificationBroker`) for asynchronous activity/notification queuing, while `ClaimService` writes claim notifications directly via `NotificationDAO` so unread alerts appear immediately on the next menu refresh.
+4. **Admin Provisioning:** Public self-registration in `ConsoleApp` (Option `1`) only registers `STUDENT` accounts (`AuthService.registerStudent`). New `ADMIN` accounts are seeded (`ADM001`) or provisioned via `AuthService.registerAdmin(...)` for security.
+5. **Runtime Config Integration:** `TokenConfigParser` demonstrates `StreamTokenizer` parsing on config files, while `MatchingService` uses fixed compile-time weights (`30 / 25 / 25 / 20`) for deterministic evaluation scoring.
+6. **Legacy Backup Files:** `backup_swing_mysql/`, `sql/`, `db.properties`, and `lib/mysql-connector-j-9.0.0.jar` remain as reference artifacts from an earlier Swing + MySQL prototype and are not required to compile or run the active console edition.
 
 ---
 
-## 2. Manual Testing Recommended Before Final Viva
+## 2. Potential Future Enhancements
 
-- Walk through one complete live interactive workflow in the Swing GUI (`.\run.ps1`):
-  1. Register a new student in `RegisterFrame`.
-  2. Log in as that student, report a Lost item, log out, log in as `25CSE002` (`Student@123`), and report a matching Found item.
-  3. Trigger `Run Smart Matching` in `MatchesPanel`, inspect `Explain Score Breakdown`, and submit an ownership claim in `ClaimsPanel`.
-  4. Log in as Admin (`ADM001` / `Admin@123`), approve the claim in `ClaimsPanel`, verify both items change to `RETURNED`, and confirm the student sees the `UNREAD` alert in `NotificationsPanel`.
-  5. Test `JFileChooser` CSV Export/Import in `CsvImportExportPanel` and `.txt` report export in `ReportsAnalyticsPanel`.
-
----
-
-## 3. Potential Future Enhancements
-
-- Image attachment storage (`BLOB` or local asset directory) with preview thumbnails in `BrowseItemsPanel`.
-- Optional email alerts (`JavaMail` / campus SMTP) triggered by `NotificationConsumerThread`.
-- Configurable matching weights loaded dynamically at startup via `TokenConfigParser`.
-- Printable PDF handover receipts upon Admin claim approval.
+- Optional dynamic weight loading at startup via `TokenConfigParser`.
+- Printable handover receipts (`.txt`) generated automatically upon Admin claim approval.
+- Student-facing item editing/withdrawal menu option for `OPEN` / `AVAILABLE` reports.
+- Multi-user networked persistence (re-enabling a relational DB backend behind the same `dao.*` contracts).

@@ -29,22 +29,28 @@ public class NotificationDAO extends BaseDAO {
         nextId = 1;
         try {
             for (String line : readAllLines()) {
-                List<String> c = splitCells(line);
-                if (c.size() < 5) {
-                    continue;
-                }
-                int id = Integer.parseInt(c.get(0));
-                int userId = Integer.parseInt(c.get(1));
-                String message = c.get(2);
-                Boolean isRead = Boolean.valueOf(c.get(3));
-                LocalDateTime createdAt = parseDateTime(c.get(4));
+                try {
+                    List<String> c = splitCells(line);
+                    if (c.size() < 5) {
+                        System.err.println("[NotificationDAO] Skipping malformed record: " + line);
+                        continue;
+                    }
+                    int id = Integer.parseInt(c.get(0));
+                    int userId = Integer.parseInt(c.get(1));
+                    String message = c.get(2);
+                    Boolean isRead = Boolean.valueOf(c.get(3));
+                    LocalDateTime createdAt = parseDateTime(c.get(4));
 
-                notifications.add(new Notification(id, userId, message, isRead, createdAt));
-                if (id >= nextId) {
-                    nextId = id + 1;
+                    notifications.add(new Notification(id, userId, message, isRead, createdAt));
+                    if (id >= nextId) {
+                        nextId = id + 1;
+                    }
+                } catch (Exception lineEx) {
+                    System.err.println("[NotificationDAO] Skipping corrupted line: " + lineEx.getMessage());
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            System.err.println("[NotificationDAO] Failed loading notifications.dat: " + e.getMessage());
         }
     }
 

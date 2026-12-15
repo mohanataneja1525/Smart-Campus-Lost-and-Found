@@ -42,27 +42,32 @@ public class UserDAO extends BaseDAO {
                 return;
             }
             for (String line : readAllLines()) {
-                List<String> c = splitCells(line);
-                if (c.size() < 10) {
-                    continue;
-                }
-                int userId = Integer.parseInt(c.get(0));
-                String uniId = c.get(1);
-                String fullName = c.get(2);
-                String email = c.get(3);
-                String passwordHash = c.get(4);
-                UserRole role = UserRole.valueOf(c.get(5));
-                String department = emptyToNull(c.get(6));
-                String phone = emptyToNull(c.get(7));
-                String officeLoc = emptyToNull(c.get(8));
-                LocalDateTime createdAt = parseDateTime(c.get(9));
+                try {
+                    List<String> c = splitCells(line);
+                    if (c.size() < 10) {
+                        System.err.println("[UserDAO] Skipping malformed record: " + line);
+                        continue;
+                    }
+                    int userId = Integer.parseInt(c.get(0));
+                    String uniId = c.get(1);
+                    String fullName = c.get(2);
+                    String email = c.get(3);
+                    String passwordHash = c.get(4);
+                    UserRole role = UserRole.valueOf(c.get(5));
+                    String department = emptyToNull(c.get(6));
+                    String phone = emptyToNull(c.get(7));
+                    String officeLoc = emptyToNull(c.get(8));
+                    LocalDateTime createdAt = parseDateTime(c.get(9));
 
-                User user = (role == UserRole.ADMIN)
-                        ? new Admin(userId, uniId, fullName, email, passwordHash, officeLoc, phone, createdAt)
-                        : new Student(userId, uniId, fullName, email, passwordHash, department, phone, createdAt);
-                users.add(user);
-                if (userId >= nextId) {
-                    nextId = userId + 1;
+                    User user = (role == UserRole.ADMIN)
+                            ? new Admin(userId, uniId, fullName, email, passwordHash, officeLoc, phone, createdAt)
+                            : new Student(userId, uniId, fullName, email, passwordHash, department, phone, createdAt);
+                    users.add(user);
+                    if (userId >= nextId) {
+                        nextId = userId + 1;
+                    }
+                } catch (Exception lineEx) {
+                    System.err.println("[UserDAO] Skipping corrupted user line: " + lineEx.getMessage());
                 }
             }
             if (users.isEmpty()) {
@@ -70,6 +75,7 @@ public class UserDAO extends BaseDAO {
                 saveToFile();
             }
         } catch (Exception e) {
+            System.err.println("[UserDAO] Failed loading users.dat, seeding defaults: " + e.getMessage());
             seedDefaultUsers();
         }
     }
@@ -114,12 +120,14 @@ public class UserDAO extends BaseDAO {
         String fullName = requireText(user.getFullName(), "Full name");
         String email = requireText(user.getEmail(), "Email").toLowerCase();
         ValidationUtil.validateEmail(email);
+        ValidationUtil.validatePhone(user.getPhone());
         String passwordHash = requireText(user.getPasswordHash(), "Password hash");
         UserRole role = user.getRole() != null ? user.getRole() : UserRole.STUDENT;
 
         user.setUniversityId(uniId);
         user.setFullName(fullName);
         user.setEmail(email);
+        user.setPhone(user.getPhone() != null ? user.getPhone().trim() : null);
         user.setRole(role);
 
         if (existsByUniversityId(uniId)) {

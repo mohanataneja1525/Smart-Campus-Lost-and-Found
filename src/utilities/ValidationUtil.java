@@ -61,10 +61,32 @@ public final class ValidationUtil {
             throw new IllegalArgumentException("Email address is required.");
         }
         String trimmed = email.trim().toLowerCase();
+        if (trimmed.contains(" ")) {
+            throw new IllegalArgumentException("Email address cannot contain spaces: " + email);
+        }
         int atPos = trimmed.indexOf('@');
         int dotPos = trimmed.lastIndexOf('.');
         if (atPos <= 0 || dotPos <= atPos + 1 || dotPos >= trimmed.length() - 1) {
             throw new IllegalArgumentException("Invalid email format: " + email);
+        }
+    }
+
+    public static void validatePhone(String phone) throws IllegalArgumentException {
+        if (phone == null || phone.trim().isEmpty()) {
+            return; // Phone is optional
+        }
+        String digits = phone.trim().replaceAll("[\\s\\-()]", "");
+        if (digits.startsWith("+")) {
+            digits = digits.substring(1);
+        }
+        if (!digits.matches("\\d{7,15}")) {
+            throw new IllegalArgumentException("Invalid phone number format (expected 7-15 digits): " + phone);
+        }
+    }
+
+    public static void validatePlainPassword(String plainPassword) throws IllegalArgumentException {
+        if (plainPassword == null || plainPassword.trim().length() < 6) {
+            throw new IllegalArgumentException("Password must be at least 6 non-space characters long.");
         }
     }
 

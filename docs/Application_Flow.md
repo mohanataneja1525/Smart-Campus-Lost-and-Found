@@ -1,6 +1,6 @@
 # Application Flow
 
-This document describes the runtime flows implemented across `Main.java`, `src/gui/`, `src/services/`, `src/threads/`, and `src/dao/`.
+This document describes the runtime flows implemented across `Main.java`, `src/console/ConsoleApp.java`, `src/services/`, `src/threads/`, and `src/dao/`.
 
 ---
 
@@ -8,25 +8,21 @@ This document describes the runtime flows implemented across `Main.java`, `src/g
 
 ```mermaid
 flowchart TD
-    START([Launch Main.main]) --> LAF[Set System Look & Feel]
-    LAF --> EDT[SwingUtilities.invokeLater]
-    EDT --> DRV{DBConnection.isDriverAvailable?}
-    DRV -- No --> ERR1[Show JDBC Error & Exit]
-    DRV -- Yes --> CFG{DBConnection.loadConfig?}
-    CFG -- Invalid/Missing --> ERR2[Show db.properties Error & Exit]
-    CFG -- OK --> CTX[Initialize AppContext + ShutdownHook]
-    CTX --> LOGIN[Show LoginFrame]
+    START([Launch Main.main]) --> SCAN[Open Scanner System.in via try-with-resources]
+    SCAN --> APP[Initialize ConsoleApp + DAOs load data/store/*.dat]
+    APP --> CACHE[Sync CampusDataCache + Start NotificationConsumerThread]
+    CACHE --> MENU[Display Main Menu Options 0-12]
 
-    LOGIN -- Click Create Account --> REG[Open RegisterFrame]
-    REG -- Submit Valid Student --> HASH[PasswordUtil PBKDF2WithHmacSHA256]
-    HASH --> UDAO[UserDAO.registerUser]
-    UDAO --> LOGIN
+    MENU -- Option 1 --> REG[Student Registration]
+    REG --> VAL[ValidationUtil + PBKDF2WithHmacSHA256]
+    VAL --> UDAO[UserDAO.registerUser -> users.dat]
+    UDAO --> MENU
 
-    LOGIN -- Sign In --> AUTH[AuthService.login via SwingWorker]
-    AUTH -- Invalid --> ERR3[Show UserNotFoundException Dialog]
+    MENU -- Option 2 --> AUTH[AuthService.login]
+    AUTH -- Invalid --> ERR[Show UserNotFoundException message]
     AUTH -- Valid --> ROLE{user.canVerifyClaims?}
-    ROLE -- false --> STU[MainPortalFrame: Student Dashboard]
-    ROLE -- true --> ADM[MainPortalFrame: Admin Verification Portal]
+    ROLE -- false --> STU[Student Session: Options 3-9, 11]
+    ROLE -- true --> ADM[Admin Session: Main Options + Option 10 Admin Menu 0-6]
 ```
 
 ---
@@ -37,52 +33,57 @@ flowchart TD
 sequenceDiagram
     actor S1 as Student (Owner)
     actor S2 as Student (Finder)
-    participant UI as Swing Portal (MainPortalFrame)
+    participant CLI as ConsoleApp
     participant SVC as ItemService & MatchingService
     participant CLM as ClaimService
-    participant DB as MySQL (smart_campus_db)
+    participant STORE as File DAOs (data/store/*.dat)
     actor ADM as Admin
 
-    S1->>UI: Report Lost Item (ReportItemPanel)
-    UI->>SVC: reportLostItem(LostItem)
-    SVC->>DB: INSERT INTO lost_items (status=OPEN)
+    S1->>CLI: Option 3 - Report Lost Item
+    CLI->>SVC: reportLostItem(LostItem)
+    SVC->>STORE: LostItemDAO.insert (status=OPEN)
 
-    S2->>UI: Report Found Item (ReportItemPanel)
-    UI->>SVC: reportFoundItem(FoundItem)
-    SVC->>DB: INSERT INTO found_items (status=AVAILABLE)
+    S2->>CLI: Option 4 - Report Found Item
+    CLI->>SVC: reportFoundItem(FoundItem)
+    SVC->>STORE: FoundItemDAO.insert (status=AVAILABLE)
 
-    S1->>UI: Click Run Smart Matching (MatchesPanel)
-    UI->>SVC: BackgroundMatcherThread -> runFullMatching()
-    SVC->>DB: Score pairs (Cat 30 + Name 25 + Loc 25 + Date 20)
-    SVC->>DB: Save matches (>=30%) & set MATCHED if >=50%
-    Note over UI,SVC: Match score is advisory only; status is NEVER RETURNED here
+    S1->>CLI: Option 5 - Browse Found Items
+    CLI->>SVC: getPublicFoundItems() -> PublicFoundItemView
+    Note over CLI,SVC: Hides description, storageLocation, exact room, finderId
 
-    S1->>UI: Submit Ownership Claim (ClaimsPanel)
-    UI->>CLM: submitClaim(student, lostId, foundId, proof)
-    CLM->>DB: INSERT INTO claims (status=PENDING)
-    CLM->>DB: INSERT INTO notifications (notify Finder if different)
+    S1->>CLI: Option 8 - Find Potential Matches
+    CLI->>SVC: BackgroundMatcherThread -> runFullMatching()
+    SVC->>STORE: Score pairs (Cat 30 + Name 25 + Loc 25 + Date 20)
+    SVC->>STORE: Save matches (>=30%) & set MATCHED if >=50%
+    Note over CLI,SVC: Match score is advisory only; status is NEVER RETURNED here
 
-    ADM->>UI: Review Pending Claims (DashboardPanel / ClaimsPanel)
+    S1->>CLI: Option 9 - Submit Ownership Claim
+    CLI->>CLM: submitStructuredClaim(student, lostId, foundId, details)
+    CLM->>STORE: ClaimDAO.insert (status=PENDING)
+    CLM->>STORE: NotificationDAO.insert (notify Finder if different)
+
+    ADM->>CLI: Option 10 -> 1 - Review Pending Claims
+    CLI->>CLM: getAdminClaimReviewData(admin, claimId)
     ADM->>CLM: verifyClaim(admin, claimId, approve=true/false, notes)
     alt Approved by Admin
-        CLM->>DB: UPDATE claims SET status=APPROVED
-        CLM->>DB: UPDATE found_items & lost_items SET status=RETURNED
-        CLM->>DB: UPDATE matches SET admin_reviewed=TRUE
-        CLM->>DB: INSERT INTO notifications (Claim APPROVED)
+        CLM->>STORE: Claim -> APPROVED, FoundItem & LostItem -> RETURNED
+        CLM->>STORE: Auto-reject competing PENDING claims on same FoundItem
+        CLM->>STORE: NotificationDAO.insert (Claim APPROVED)
     else Rejected by Admin
-        CLM->>DB: UPDATE claims SET status=REJECTED
-        CLM->>DB: INSERT INTO notifications (Claim REJECTED)
+        CLM->>STORE: Claim -> REJECTED (FoundItem remains available)
+        CLM->>STORE: NotificationDAO.insert (Claim REJECTED)
     end
 ```
 
 ---
 
-## 3. Notification & Analytics Workflows
+## 3. Notification, Analytics, CSV & Backup Workflows
 
-- **Notifications (`NotificationsPanel` & `MainPortalFrame`):**
-  - On portal load and after claim actions, `MainPortalFrame.refreshUnreadBadge()` queries `ClaimService.getUnreadNotifications(userId)` via `SwingWorker` and updates the sidebar label (`Notifications (N)`).
-  - Inside `NotificationsPanel`, users view `READ`/`UNREAD` alerts and mark selected or all notifications as read (`NotificationDAO.markAsRead` / `markAllAsRead`).
-  - `AppContext` also starts `NotificationConsumerThread` backed by `NotificationBroker` (`wait()`/`notifyAll()`) for asynchronous queued notifications.
-- **Reports & CSV (`ReportsAnalyticsPanel` & `CsvImportExportPanel`):**
-  - `ReportsAnalyticsPanel` computes the 2D `int[][]` category-status matrix and `StringBuilder` recovery report off the EDT and exports `.txt` reports through `ReportFileExporter`.
-  - `CsvImportExportPanel` uses `JFileChooser` + `CsvHandler` to export `LostItem`/`FoundItem` lists or import validated CSV rows into `ItemService` while displaying any row-level parse errors.
+- **Notifications (`ConsoleApp.handleNotifications`):**
+  - Main menu displays the live unread count (`ClaimService.getUnreadNotifications`).
+  - Option `11` lists all notifications (`NotificationDAO.findByUserId`) and supports marking all as read (`markAllAsRead`).
+  - `ThreadCoordinator` starts `NotificationConsumerThread` backed by `NotificationBroker` (`wait()`/`notifyAll()`) for asynchronous queued notifications.
+- **Reports, CSV & Dashboard Backup (Admin Menu Options `4`, `5`, `6`):**
+  - Option `4` computes the 2D `int[][]` category-status matrix and formatted `StringBuilder` recovery report (`ReportService`) and optionally exports `.txt` via `ReportFileExporter`.
+  - Option `5` exports/imports `LostItem` and `FoundItem` CSV files through `CsvHandler`.
+  - Option `6` launches `DashboardStatsTask` asynchronously, prints `CampusDataCache` metrics (`LinkedHashMap`, `TreeMap`, `TreeSet`, `PriorityQueue`), and optionally backs up `.dat` files byte-for-byte via `ByteStreamBackupUtil`.

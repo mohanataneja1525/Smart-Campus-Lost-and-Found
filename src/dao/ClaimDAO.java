@@ -32,28 +32,34 @@ public class ClaimDAO extends BaseDAO {
         nextId = 1;
         try {
             for (String line : readAllLines()) {
-                List<String> c = splitCells(line);
-                if (c.size() < 10) {
-                    continue;
-                }
-                int claimId = Integer.parseInt(c.get(0));
-                Integer lostId = parseNullableInt(c.get(1));
-                int foundId = Integer.parseInt(c.get(2));
-                int claimantId = Integer.parseInt(c.get(3));
-                String proof = c.get(4);
-                ClaimStatus status = ClaimStatus.valueOf(c.get(5));
-                Integer reviewedBy = parseNullableInt(c.get(6));
-                String notes = emptyToNull(c.get(7));
-                LocalDateTime createdAt = parseDateTime(c.get(8));
-                LocalDateTime reviewedAt = parseDateTime(c.get(9));
+                try {
+                    List<String> c = splitCells(line);
+                    if (c.size() < 10) {
+                        System.err.println("[ClaimDAO] Skipping malformed record: " + line);
+                        continue;
+                    }
+                    int claimId = Integer.parseInt(c.get(0));
+                    Integer lostId = parseNullableInt(c.get(1));
+                    int foundId = Integer.parseInt(c.get(2));
+                    int claimantId = Integer.parseInt(c.get(3));
+                    String proof = c.get(4);
+                    ClaimStatus status = ClaimStatus.valueOf(c.get(5));
+                    Integer reviewedBy = parseNullableInt(c.get(6));
+                    String notes = emptyToNull(c.get(7));
+                    LocalDateTime createdAt = parseDateTime(c.get(8));
+                    LocalDateTime reviewedAt = parseDateTime(c.get(9));
 
-                claims.add(new Claim(claimId, lostId, foundId, claimantId, proof,
-                        status, reviewedBy, notes, createdAt, reviewedAt));
-                if (claimId >= nextId) {
-                    nextId = claimId + 1;
+                    claims.add(new Claim(claimId, lostId, foundId, claimantId, proof,
+                            status, reviewedBy, notes, createdAt, reviewedAt));
+                    if (claimId >= nextId) {
+                        nextId = claimId + 1;
+                    }
+                } catch (Exception lineEx) {
+                    System.err.println("[ClaimDAO] Skipping corrupted line: " + lineEx.getMessage());
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            System.err.println("[ClaimDAO] Failed loading claims.dat: " + e.getMessage());
         }
     }
 

@@ -16,7 +16,7 @@ import java.util.function.Consumer;
 
 /**
  * Background task implementing Runnable (Lectures 26-33) to load dashboard statistics
- * and refresh CampusDataCache safely without blocking the caller or Swing EDT.
+ * and refresh CampusDataCache safely without blocking the caller/console thread.
  */
 public class DashboardStatsTask implements Runnable {
 

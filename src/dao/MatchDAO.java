@@ -31,24 +31,30 @@ public class MatchDAO extends BaseDAO {
         nextId = 1;
         try {
             for (String line : readAllLines()) {
-                List<String> c = splitCells(line);
-                if (c.size() < 7) {
-                    continue;
-                }
-                Integer matchId = Integer.valueOf(c.get(0));
-                Integer lostId = Integer.valueOf(c.get(1));
-                Integer foundId = Integer.valueOf(c.get(2));
-                Double score = Double.valueOf(c.get(3));
-                MatchLevel level = MatchLevel.valueOf(c.get(4));
-                Boolean reviewed = Boolean.valueOf(c.get(5));
-                LocalDateTime matchedAt = parseDateTime(c.get(6));
+                try {
+                    List<String> c = splitCells(line);
+                    if (c.size() < 7) {
+                        System.err.println("[MatchDAO] Skipping malformed record: " + line);
+                        continue;
+                    }
+                    Integer matchId = Integer.valueOf(c.get(0));
+                    Integer lostId = Integer.valueOf(c.get(1));
+                    Integer foundId = Integer.valueOf(c.get(2));
+                    Double score = Double.valueOf(c.get(3));
+                    MatchLevel level = MatchLevel.valueOf(c.get(4));
+                    Boolean reviewed = Boolean.valueOf(c.get(5));
+                    LocalDateTime matchedAt = parseDateTime(c.get(6));
 
-                matches.add(new MatchResult(matchId, lostId, foundId, score, level, reviewed, matchedAt));
-                if (matchId >= nextId) {
-                    nextId = matchId + 1;
+                    matches.add(new MatchResult(matchId, lostId, foundId, score, level, reviewed, matchedAt));
+                    if (matchId >= nextId) {
+                        nextId = matchId + 1;
+                    }
+                } catch (Exception lineEx) {
+                    System.err.println("[MatchDAO] Skipping corrupted line: " + lineEx.getMessage());
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            System.err.println("[MatchDAO] Failed loading matches.dat: " + e.getMessage());
         }
     }
 

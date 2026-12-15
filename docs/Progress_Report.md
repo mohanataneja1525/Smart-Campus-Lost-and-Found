@@ -1,27 +1,27 @@
 # Project Progress Report
 
-**Project:** Smart Campus Lost & Found Management System  
+**Project:** Smart Campus Lost & Found Management System (Console Edition)  
 **Course:** 25CSE0202 – Programming in Java  
-**Date:** November 25, 2026  
+**Date:** December 15, 2026  
 
 ---
 
-## 1. Phase Completion Summary
+## 1. Implementation & Audit Completion Summary
 
-| Phase | Scope | Status | Verification Result |
+| Component / Phase | Scope | Status | Verification Result |
 |---|---|---|---|
-| **Phase 1** | Environment inspection, MySQL Connector/J 9.0.0, `sql/schema.sql`, `sql/setup_user.sql`, `db.properties.example`, `.gitignore`, OOP models, interfaces, custom exceptions, `ValidationUtil`, salted PBKDF2 `PasswordUtil`, `DBConnection` | **Completed** | `Phase1VerificationTest` Passed (`Live MySQL smart_campus_db connection: true`) |
-| **Phase 2** | `BaseDAO`, `UserDAO` (lookup), `LostItemDAO` & `FoundItemDAO` full CRUD with `PreparedStatement` & `try-with-resources` | **Completed** | `Phase2VerificationTest`: **PASSED=16, FAILED=0** |
-| **Phase 3** | `UserDAO` registration, `MatchDAO`, `ClaimDAO`, `NotificationDAO`, `generics/*`, `CampusDataCache`, `AuthService`, `ItemService`, `MatchingService` (100-pt), `ClaimService` (RBAC), `ItemStreamService`, `ReportService` | **Completed** | `Phase3VerificationTest`: **PASSED=21, FAILED=0** |
-| **Phase 4** | Multithreading (`BackgroundMatcherThread`, `DashboardStatsTask`, `NotificationBroker` `wait/notifyAll`, `ThreadCoordinator`) & File Handling (`CsvHandler`, `ByteStreamBackupUtil`, `TokenConfigParser`, `ReportFileExporter`, `ActivityLogger`) | **Completed** | `Phase4VerificationTest`: **PASSED=11, FAILED=0** |
-| **Phase 5** | Java Swing Desktop GUI (`Main.java`, `AppContext`, `UiTheme`, `LoginFrame`, `RegisterFrame`, `MainPortalFrame`, all 12 screens via `SwingWorker`) | **Completed** | `Phase5GuiVerificationTest`: **PASSED=7, FAILED=0** |
-| **Phase 6A** | 6 standalone syllabus demos in `src/demos/` (`StringPoolAndImmutabilityDemo`, `ExceptionPropagationDemo`, `ListIteratorDemo`, `ThreadLifecycleAndRaceDemo`, `StatementVsPreparedStatementDemo`, `StreamLazyEvaluationDemo`) | **Completed** | `Phase6ADemosVerificationTest`: **PASSED=6, FAILED=0** |
-| **Phase 6B** | Complete project documentation (`README.md` + 9 `docs/*.md` files with Mermaid diagrams) | **Completed** | Verified against actual codebase & schema |
+| **Core Models & Security** | OOP hierarchy (`User`, `Student`, `Admin`, `CampusItem`, `LostItem`, `FoundItem`, `PublicFoundItemView`, `Claim`, `MatchResult`, `Notification`), interfaces, custom checked exceptions (`StorageException`, etc.), `ValidationUtil`, salted PBKDF2 `PasswordUtil` | **Completed** | `Phase1VerificationTest`: **PASSED=9, FAILED=0** |
+| **File-Backed DAOs** | `BaseDAO` + `UserDAO`, `LostItemDAO`, `FoundItemDAO`, `MatchDAO`, `ClaimDAO`, `NotificationDAO` (`data/store/*.dat`) with per-line corruption tolerance & duplicate guards | **Completed** | `ComprehensiveVerificationTest` Section 2 (**5/5** checks) |
+| **Services, Collections & Generics** | `AuthService`, `ItemService`, `MatchingService`, `ClaimService` (RBAC + competing-claim auto-closure), `ItemStreamService`, `ReportService` (`int[][]`), `CampusDataCache`, `generics/*` | **Completed** | `ComprehensiveVerificationTest` Sections 3–5 (**9/9** checks) |
+| **Multithreading & File Handling** | `ThreadCoordinator`, `BackgroundMatcherThread`, `DashboardStatsTask`, `NotificationBroker` (`wait`/`notifyAll`), `CsvHandler`, `ReportFileExporter`, `ByteStreamBackupUtil`, `TokenConfigParser`, `ActivityLogger` | **Completed** | `ComprehensiveVerificationTest` Sections 6–7 (**3/3** multi-assertion checks) |
+| **Console Application (E2E)** | `Main.java` + `ConsoleApp.java` (Main Options `0–12`, Admin Menu `0–6` including Live Dashboard & Byte-Stream Backup, EOF-safe loops) | **Completed** | `ConsoleAppVerificationTest`: **PASSED=13, FAILED=0** + `ComprehensiveVerificationTest` Section 8 |
+| **Standalone Concept Demos** | `StringPoolAndImmutabilityDemo`, `ExceptionPropagationDemo`, `ListIteratorDemo`, `ThreadLifecycleAndRaceDemo`, `StreamLazyEvaluationDemo` | **Completed** | `Phase6ADemosVerificationTest`: **PASSED=5, FAILED=0** |
+| **Documentation & Viva Readiness** | `README.md`, `docs/*`, `docs/VIVA_GUIDE.md` (45 Q&As), `FINAL_EVALUATION_AUDIT.md` | **Completed** | Verified against actual `src/` implementation |
 
 ---
 
 ## 2. Build & Codebase Metrics (Verified)
 
-- **Compiled Java Source Files:** `80` files (`.\build.ps1` succeeded with exit code `0`)
-- **MySQL Tables:** `6` InnoDB tables (`users`, `lost_items`, `found_items`, `matches`, `claims`, `notifications`)
-- **Automated Verification Suites:** `6` runners (`Phase1VerificationTest` through `Phase6ADemosVerificationTest`), all passing with `0` failures.
+- **Compiled Java Source Files:** `66` files under `src/` (`.\build.ps1` succeeded with exit code `0`, zero external JARs).
+- **Local Persistence Stores:** `6` UTF-8 `.dat` files (`users.dat`, `lost_items.dat`, `found_items.dat`, `matches.dat`, `claims.dat`, `notifications.dat`).
+- **Automated Verification Suites:** `4` runners (`Phase1VerificationTest`, `Phase6ADemosVerificationTest`, `ConsoleAppVerificationTest`, `ComprehensiveVerificationTest`), **50/50 assertions passing, 0 failed**.

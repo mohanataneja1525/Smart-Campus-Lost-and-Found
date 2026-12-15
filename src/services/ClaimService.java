@@ -85,10 +85,16 @@ public class ClaimService {
         if (foundItem.getUserId() == currentUser.getUserId()) {
             throw new InvalidClaimException("You cannot submit an ownership claim on an item you reported as found.");
         }
-        if (lostId != null && lostId > 0) {
+        if (lostId != null) {
+            if (lostId <= 0) {
+                throw new InvalidClaimException("Linked lost item ID must be a positive integer.");
+            }
             LostItem lostItem = lostItemDAO.findById(lostId);
             if (lostItem == null) {
                 throw new InvalidClaimException("Linked lost item #" + lostId + " does not exist.");
+            }
+            if (lostItem.getUserId() != currentUser.getUserId()) {
+                throw new InvalidClaimException("You can only link your own lost item report to a claim.");
             }
         }
 
@@ -110,7 +116,8 @@ public class ClaimService {
 
     /**
      * Enforces compulsory Admin verification to approve or reject a PENDING claim.
-     * Approved claims mark the FoundItem (and linked LostItem) as RETURNED.
+     * Approved claims mark the FoundItem (and linked LostItem) as RETURNED and
+     * auto-close any competing PENDING claims on the same FoundItem.
      */
     public ServiceResponse<Claim> verifyClaim(User adminUser, int claimId,
                                               boolean approve, String reviewNotes)
@@ -125,6 +132,16 @@ public class ClaimService {
         if (claim.getStatus() != ClaimStatus.PENDING) {
             throw new InvalidClaimException("Claim #" + claimId + " has already been reviewed ("
                     + claim.getStatus() + ").");
+        }
+        if (approve) {
+            FoundItem foundItem = foundItemDAO.findById(claim.getFoundId());
+            if (foundItem == null) {
+                throw new InvalidClaimException("Found item #" + claim.getFoundId() + " no longer exists.");
+            }
+            if (foundItem.getStatus() == ItemStatus.RETURNED) {
+                throw new InvalidClaimException("Found item #" + claim.getFoundId()
+                        + " has already been returned to a verified owner.");
+            }
         }
 
         ClaimStatus targetStatus = approve ? ClaimStatus.APPROVED : ClaimStatus.REJECTED;
@@ -147,6 +164,19 @@ public class ClaimService {
                     claim.getClaimantId(),
                     "Claim #" + claimId + " APPROVED! Please collect Found Item #"
                             + claim.getFoundId() + " (" + safeNotes(reviewNotes) + ")."));
+
+            // Auto-close any competing PENDING claims on the same FoundItem
+            for (Claim other : claimDAO.findByFoundId(claim.getFoundId())) {
+                if (other.getClaimId() != claimId && other.getStatus() == ClaimStatus.PENDING) {
+                    String autoReason = "Auto-closed: Found Item #" + claim.getFoundId()
+                            + " was returned via approved Claim #" + claimId;
+                    claimDAO.updateVerification(other.getClaimId(), ClaimStatus.REJECTED,
+                            adminUser.getUserId(), autoReason);
+                    notificationDAO.insert(new Notification(
+                            other.getClaimantId(),
+                            "Claim #" + other.getClaimId() + " was closed: " + autoReason + "."));
+                }
+            }
         } else {
             claim.markRejected(adminUser.getUserId(), reviewNotes);
             notificationDAO.insert(new Notification(

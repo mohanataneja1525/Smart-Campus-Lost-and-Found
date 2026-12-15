@@ -42,29 +42,35 @@ public class FoundItemDAO extends BaseDAO {
                 return;
             }
             for (String line : readAllLines()) {
-                List<String> c = splitCells(line);
-                if (c.size() < 11) {
-                    continue;
-                }
-                int id = Integer.parseInt(c.get(0));
-                int userId = Integer.parseInt(c.get(1));
-                String name = c.get(2);
-                String cat = c.get(3);
-                String desc = c.get(4);
-                String loc = c.get(5);
-                LocalDate date = parseDate(c.get(6));
-                String storageLoc = c.get(7);
-                Boolean handed = Boolean.valueOf(c.get(8));
-                ItemStatus status = ItemStatus.valueOf(c.get(9));
-                LocalDateTime createdAt = parseDateTime(c.get(10));
+                try {
+                    List<String> c = splitCells(line);
+                    if (c.size() < 11) {
+                        System.err.println("[FoundItemDAO] Skipping malformed record: " + line);
+                        continue;
+                    }
+                    int id = Integer.parseInt(c.get(0));
+                    int userId = Integer.parseInt(c.get(1));
+                    String name = c.get(2);
+                    String cat = c.get(3);
+                    String desc = c.get(4);
+                    String loc = c.get(5);
+                    LocalDate date = parseDate(c.get(6));
+                    String storageLoc = c.get(7);
+                    Boolean handed = Boolean.valueOf(c.get(8));
+                    ItemStatus status = ItemStatus.valueOf(c.get(9));
+                    LocalDateTime createdAt = parseDateTime(c.get(10));
 
-                items.add(new FoundItem(id, userId, name, cat, desc, loc, date,
-                        storageLoc, handed, status, createdAt));
-                if (id >= nextId) {
-                    nextId = id + 1;
+                    items.add(new FoundItem(id, userId, name, cat, desc, loc, date,
+                            storageLoc, handed, status, createdAt));
+                    if (id >= nextId) {
+                        nextId = id + 1;
+                    }
+                } catch (Exception lineEx) {
+                    System.err.println("[FoundItemDAO] Skipping corrupted line: " + lineEx.getMessage());
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            System.err.println("[FoundItemDAO] Failed loading found_items.dat: " + e.getMessage());
         }
     }
 
@@ -234,9 +240,11 @@ public class FoundItemDAO extends BaseDAO {
     private boolean isDuplicateActiveReport(FoundItem candidate) {
         for (FoundItem existing : items) {
             if (existing.getUserId() == candidate.getUserId()
+                    && existing.getItemName() != null
                     && existing.getItemName().equalsIgnoreCase(candidate.getItemName())
+                    && existing.getLocation() != null
                     && existing.getLocation().equalsIgnoreCase(candidate.getLocation())
-                    && existing.getEventDate().equals(candidate.getEventDate())
+                    && java.util.Objects.equals(existing.getEventDate(), candidate.getEventDate())
                     && (existing.getStatus() == ItemStatus.AVAILABLE || existing.getStatus() == ItemStatus.MATCHED)) {
                 return true;
             }

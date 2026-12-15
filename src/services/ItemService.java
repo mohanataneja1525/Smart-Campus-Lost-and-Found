@@ -18,7 +18,7 @@ import java.util.List;
 
 /**
  * Coordinates reporting, retrieval, updating, and deletion of Lost and Found items
- * while keeping CampusDataCache synchronized with MySQL.
+ * while keeping CampusDataCache synchronized with file-backed DAOs.
  */
 public class ItemService {
 

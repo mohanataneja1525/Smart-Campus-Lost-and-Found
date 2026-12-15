@@ -1,45 +1,43 @@
-# Project Overview — Smart Campus Lost & Found Management System
+# Project Overview — Smart Campus Lost & Found Management System (Console Edition)
 
 **Course:** 25CSE0202 – Programming in Java  
-**Evaluation Window:** November 25–28, 2026  
+**Architecture:** Pure Core Java Console Application with Local File Persistence (`data/store/*.dat`)
 
 ---
 
 ## 1. Problem Statement
 
-On a university campus, students frequently lose high-value and essential personal items including wallets, university ID cards, earbuds, mobile phones, laptop chargers, textbooks, and keys. Currently, recovery relies on unstructured WhatsApp group messages, peer word-of-mouth, or disconnected physical security desk logs. As a result:
-- Finders and owners rarely discover each other in time.
-- Searching past reports by category, location, or date is tedious.
-- Handovers lack an auditable ownership-proof and verification workflow.
+On a university campus, students frequently lose essential personal items such as wallets, university ID cards, earbuds, chargers, textbooks, and keys. Informal recovery channels (group chats or disconnected paper desk logs) make it difficult for finders and owners to discover each other, search by category/location, or verify ownership safely without exposing confidential item details.
 
-The **Smart Campus Lost & Found Management System** solves this by providing a centralized Java Swing desktop platform backed by MySQL 8.0 with automated candidate matching and compulsory Admin verification.
+The **Smart Campus Lost & Found Management System** solves this with a centralized, menu-driven Core Java console application featuring automated 100-point candidate matching, a strict **Limited Public Information Policy**, and **compulsory Admin verification** before any item is marked `RETURNED`.
 
 ---
 
 ## 2. Project Objectives
 
-1. Provide role-based registration and authentication for **Students** and **Admins** (`AuthService`, `PasswordUtil`).
-2. Persist structured **Lost** and **Found** item reports in MySQL using `PreparedStatement` and DAO classes (`LostItemDAO`, `FoundItemDAO`).
-3. Automatically evaluate `(LostItem, FoundItem)` pairs using a transparent 100-point scoring algorithm (`MatchingService`) and store ranked candidates (`MatchDAO`).
-4. Enforce **compulsory Admin verification** on student ownership claims before changing item status to `RETURNED` (`ClaimService`).
-5. Deliver notifications, category-status analytics, formatted text report export, and validated CSV import/export (`NotificationDAO`, `ReportService`, `ReportFileExporter`, `CsvHandler`).
-6. Integrate all Core Java concepts from **Lectures 1–54** cleanly and demonstrably for viva evaluation.
+1. Provide role-based registration and authentication for **Students** and **Admins** (`AuthService`, `PasswordUtil` using salted `PBKDF2WithHmacSHA256`).
+2. Persist structured **Lost** and **Found** item reports in local UTF-8 data files (`data/store/*.dat`) through file-backed DAOs (`LostItemDAO`, `FoundItemDAO`, `BaseDAO`).
+3. Protect sensitive Found item details using `PublicFoundItemView` so students only see item name, category, approximate area, date found, and status.
+4. Automatically score `(LostItem, FoundItem)` pairs using a transparent 100-point matching algorithm (`MatchingService`, `BackgroundMatcherThread`) and store ranked candidates (`MatchDAO`).
+5. Enforce **compulsory Admin verification** on structured student ownership claims before changing item status to `RETURNED` (`ClaimService`, `ClaimDAO`).
+6. Deliver read/unread notifications (`NotificationDAO`, `NotificationBroker`), 2D category-status analytics (`ReportService`), text report export (`ReportFileExporter`), CSV import/export (`CsvHandler`), byte-stream backups (`ByteStreamBackupUtil`), and activity logging (`ActivityLogger`).
 
 ---
 
 ## 3. Scope
 
 ### In Scope
-- Desktop Java Swing application (`Main.java`) for campus Students and Security Admins.
-- Live MySQL 8.0 persistence across 6 relational tables in `smart_campus_db`.
-- Rule-based 100-point matching (`Category`, `Item Name`, `Location`, `Date`).
-- CSV import/export, text recovery reports, byte-stream file backups, `StreamTokenizer` config parsing, and activity logging.
-- Standalone console demonstrations (`src/demos/`) for targeted syllabus concepts.
+- Menu-driven terminal application (`Main.java`, `console.ConsoleApp`) for campus Students and Security Admins.
+- Local UTF-8 file persistence across 6 `.dat` stores (`users.dat`, `lost_items.dat`, `found_items.dat`, `matches.dat`, `claims.dat`, `notifications.dat`).
+- Rule-based 100-point matching (`Category`, `Item Name`, `Location`, `Date Proximity`).
+- Structured claim questionnaire (`ClaimOwnershipDetails`) and Admin side-by-side verification (`AdminClaimReviewData`).
+- CSV import/export, text recovery reports, byte-stream backups, `StreamTokenizer` config parsing, and redacted audit logging.
+- Automated verification suites and targeted Java concept demos in `src/demos/`.
 
-### Out of Scope
-- Web browser UI, mobile client, or cloud deployment.
-- Image upload/computer-vision matching or external SMS/email notifications.
-- Self-service Admin registration from the public GUI (Admins are provisioned via SQL or service layer).
+### Out of Scope (Active Console Edition)
+- Live MySQL / Swing desktop runtime (archived separately in `backup_swing_mysql/` and `sql/` for reference; active application uses pure Core Java with zero external runtime JARs).
+- Web browser UI, mobile client, or image recognition matching.
+- Public self-registration for `ADMIN` accounts (Admins are seeded or provisioned via `AuthService.registerAdmin(...)`).
 
 ---
 
@@ -47,22 +45,21 @@ The **Smart Campus Lost & Found Management System** solves this by providing a c
 
 | ID | Requirement | Implementing Component(s) |
 |---|---|---|
-| **FR-1** | Student registration with duplicate University ID & email checks | `RegisterFrame`, `AuthService`, `UserDAO` |
-| **FR-2** | Student & Admin login via University ID or Email | `LoginFrame`, `AuthService`, `PasswordUtil` |
-| **FR-3** | Report Lost Item and Report Found Item with date/field validation | `ReportItemPanel`, `ItemService`, `ValidationUtil` |
-| **FR-4** | Browse, search, and filter Lost & Found items by keyword, category, and location | `BrowseItemsPanel`, `ItemStreamService`, `CampusItem.matchesKeyword` |
-| **FR-5** | Run Smart Matching (background thread) and display 100-point breakdown | `MatchesPanel`, `BackgroundMatcherThread`, `MatchingService`, `MatchDAO` |
-| **FR-6** | Submit ownership claim with proof (Students only) | `ClaimsPanel`, `ClaimService`, `ClaimDAO` |
-| **FR-7** | Approve/Reject pending claims (Admins only) → update items to `RETURNED` | `ClaimsPanel`, `ClaimService`, `FoundItemDAO`, `LostItemDAO` |
-| **FR-8** | View and mark notifications as read | `NotificationsPanel`, `ClaimService`, `NotificationDAO` |
-| **FR-9** | Generate 2D analytics matrix & export text recovery report | `ReportsAnalyticsPanel`, `ReportService`, `ReportFileExporter` |
-| **FR-10** | Export/Import Lost & Found items as validated CSV | `CsvImportExportPanel`, `CsvHandler`, `ItemService` |
+| **FR-1** | Student registration with duplicate University ID/email & phone/email validation | `ConsoleApp`, `AuthService`, `UserDAO`, `ValidationUtil` |
+| **FR-2** | Student & Admin login via University ID or Email | `ConsoleApp`, `AuthService`, `PasswordUtil` |
+| **FR-3** | Report Lost Item and Report Found Item with validation & duplicate guards | `ConsoleApp`, `ItemService`, `LostItemDAO`, `FoundItemDAO` |
+| **FR-4** | Browse/search Found items (restricted public view) and Lost items (Streams) | `ConsoleApp`, `PublicFoundItemView`, `ItemStreamService`, `CampusItem` |
+| **FR-5** | Run Smart Matching in background thread & display 100-pt score | `BackgroundMatcherThread`, `MatchingService`, `MatchDAO` |
+| **FR-6** | Submit structured ownership claim (`PENDING`, blocks self-claims/duplicates) | `ConsoleApp`, `ClaimService`, `ClaimDAO`, `ClaimOwnershipDetails` |
+| **FR-7** | Admin side-by-side verification (`APPROVE` -> `RETURNED` + close competing claims, or `REJECT`) | `ConsoleApp`, `ClaimService`, `AdminClaimReviewData` |
+| **FR-8** | View notifications and mark alerts as read | `ConsoleApp`, `ClaimService`, `NotificationDAO`, `NotificationBroker` |
+| **FR-9** | Generate 2D analytics matrix & export formatted `.txt` report | `ReportService`, `ReportFileExporter` |
+| **FR-10** | Export/Import CSV and run live dashboard + byte-stream `.dat` backup | `CsvHandler`, `DashboardStatsTask`, `ByteStreamBackupUtil` |
 
 ---
 
 ## 5. Non-Functional Requirements
 
-- **Security:** Salted `PBKDF2WithHmacSHA256` password hashing (65,536 iterations); external `db.properties` excluded from Git; least-privilege MySQL user (`SELECT, INSERT, UPDATE, DELETE` only); parameterized SQL via `PreparedStatement`; activity log redaction for `password`/`secret`/`token` patterns.
-- **Responsiveness:** Swing `SwingWorker` (`UiTheme.runAsync`) plus `BackgroundMatcherThread` and `DashboardStatsTask` keep the Event Dispatch Thread (EDT) responsive.
-- **Reliability:** `try-with-resources` across all JDBC and file I/O operations; checked custom exceptions (`InvalidItemException`, `UserNotFoundException`, `DuplicateReportException`, `InvalidClaimException`, `DatabaseException`).
-- **Maintainability:** Clear separation across `models`, `exceptions`, `database`, `dao`, `generics`, `collections`, `services`, `threads`, `filehandling`, `utilities`, `gui`, and `demos`.
+- **Security & Privacy:** Salted `PBKDF2WithHmacSHA256` hashing (65,536 iterations); `PublicFoundItemView` strips confidential descriptions, storage locations, and finder IDs; `ActivityLogger` redacts `password`/`secret`/`token` patterns; service-layer RBAC checks block unauthorized student actions.
+- **Concurrency Safety:** `synchronized` DAO methods, `BackgroundMatcherThread` duplicate-run lock (`MATCH_LOCK`), `NotificationBroker` (`wait()`/`notifyAll()`), and `DashboardStatsTask`.
+- **Reliability:** `try-with-resources` across all file I/O, per-line corruption tolerance when loading `.dat` files, and checked domain exceptions (`InvalidItemException`, `UserNotFoundException`, `DuplicateReportException`, `InvalidClaimException`, `StorageException`).

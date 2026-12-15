@@ -10,6 +10,7 @@ import dao.UserDAO;
 import exceptions.InvalidClaimException;
 import exceptions.InvalidItemException;
 import filehandling.ActivityLogger;
+import filehandling.ByteStreamBackupUtil;
 import filehandling.CsvHandler;
 import filehandling.ReportFileExporter;
 import generics.ServiceResponse;
@@ -31,9 +32,11 @@ import services.ItemService;
 import services.ItemStreamService;
 import services.MatchingService;
 import services.ReportService;
+import threads.DashboardStatsTask;
 import threads.ThreadCoordinator;
 import utilities.ValidationUtil;
 
+import java.io.File;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -57,6 +60,7 @@ public class ConsoleApp {
     };
 
     private final Scanner scanner;
+    private final String storageDir;
     private final CampusDataCache cache = new CampusDataCache();
     private final UserDAO userDAO;
     private final LostItemDAO lostItemDAO;
@@ -73,6 +77,7 @@ public class ConsoleApp {
     private final ReportService reportService = new ReportService();
     private final CsvHandler csvHandler = new CsvHandler();
     private final ReportFileExporter reportExporter = new ReportFileExporter();
+    private final ByteStreamBackupUtil backupUtil = new ByteStreamBackupUtil();
     private final ActivityLogger activityLogger;
     private final ThreadCoordinator threadCoordinator = new ThreadCoordinator();
 
@@ -82,12 +87,13 @@ public class ConsoleApp {
 
     public ConsoleApp(Scanner scanner, String storageDir, String logPath) {
         this.scanner = scanner;
-        this.userDAO = new UserDAO(storageDir);
-        this.lostItemDAO = new LostItemDAO(storageDir);
-        this.foundItemDAO = new FoundItemDAO(storageDir);
-        this.matchDAO = new MatchDAO(storageDir);
-        this.claimDAO = new ClaimDAO(storageDir);
-        this.notificationDAO = new NotificationDAO(storageDir);
+        this.storageDir = (storageDir == null || storageDir.trim().isEmpty()) ? "data/store" : storageDir.trim();
+        this.userDAO = new UserDAO(this.storageDir);
+        this.lostItemDAO = new LostItemDAO(this.storageDir);
+        this.foundItemDAO = new FoundItemDAO(this.storageDir);
+        this.matchDAO = new MatchDAO(this.storageDir);
+        this.claimDAO = new ClaimDAO(this.storageDir);
+        this.notificationDAO = new NotificationDAO(this.storageDir);
 
         this.authService = new AuthService(userDAO);
         this.itemService = new ItemService(lostItemDAO, foundItemDAO, cache);
@@ -105,6 +111,9 @@ public class ConsoleApp {
         boolean running = true;
         while (running) {
             printMainMenu();
+            if (!scanner.hasNextLine()) {
+                break; // Clean exit on EOF instead of infinite loop
+            }
             String choice = readLine("Enter choice: ");
             switch (choice) {
                 case "1":
@@ -290,7 +299,8 @@ public class ConsoleApp {
         System.out.println("----------------------------------------------------------------------------------------------------");
         for (PublicFoundItemView pf : list) {
             boolean kwOk = pf.matchesKeyword(keyword);
-            boolean catOk = category.isEmpty() || pf.getCategory().equalsIgnoreCase(category);
+            boolean catOk = category.isEmpty()
+                    || (pf.getCategory() != null && pf.getCategory().equalsIgnoreCase(category));
             if (kwOk && catOk) {
                 System.out.printf("%-4d | %-24s | %-12s | %-28s | %-10s | %-10s%n",
                         pf.getFoundId(),
@@ -474,6 +484,10 @@ public class ConsoleApp {
                 System.out.println("Found item #" + foundId + " not found.");
                 return;
             }
+            if (selected.getStatus() == ItemStatus.RETURNED) {
+                System.out.println("Found item #" + foundId + " has already been returned and cannot be claimed.");
+                return;
+            }
 
             List<LostItem> myLost = itemService.getLostItemsByUser(current.getUserId());
             Integer lostId = null;
@@ -484,7 +498,19 @@ public class ConsoleApp {
                 }
                 String lostInput = readLine("Linked Lost Item ID (Enter for None): ");
                 if (!lostInput.isEmpty()) {
-                    lostId = Integer.valueOf(lostInput);
+                    int candidateLostId = Integer.parseInt(lostInput);
+                    boolean owned = false;
+                    for (LostItem l : myLost) {
+                        if (l.getItemId() == candidateLostId) {
+                            owned = true;
+                            break;
+                        }
+                    }
+                    if (!owned) {
+                        System.out.println("Invalid Lost Item ID: #" + candidateLostId + " does not belong to you.");
+                        return;
+                    }
+                    lostId = Integer.valueOf(candidateLostId);
                 }
             }
 
@@ -492,8 +518,8 @@ public class ConsoleApp {
             String color = readLine("1. Item Colour*: ");
             String brand = readLine("2. Brand / Make (if applicable): ");
             String features = readLine("3. Distinctive Identifying Features (min 5 chars)*: ");
-            String contentsPrompt = selected.getCategory().toLowerCase().contains("wallet")
-                    || selected.getCategory().toLowerCase().contains("bag")
+            String catLower = selected.getCategory() != null ? selected.getCategory().toLowerCase() : "";
+            String contentsPrompt = catLower.contains("wallet") || catLower.contains("bag")
                     ? "4. What was inside the item?*: "
                     : "4. Contents / Included Accessories (if applicable): ";
             String contents = readLine(contentsPrompt);
@@ -540,9 +566,13 @@ public class ConsoleApp {
             System.out.println(" 3. View All Claims & Registered Users");
             System.out.println(" 4. Generate Analytics Report & Export (.txt)");
             System.out.println(" 5. CSV Export / Import");
+            System.out.println(" 6. Live System Dashboard & Data Backup");
             System.out.println(" 0. Back to Main Menu");
             System.out.println("=========================================================");
 
+            if (!scanner.hasNextLine()) {
+                break;
+            }
             String ch = readLine("Admin choice: ");
             switch (ch) {
                 case "1":
@@ -560,12 +590,73 @@ public class ConsoleApp {
                 case "5":
                     handleAdminCsv(current);
                     break;
+                case "6":
+                    handleAdminDashboardAndBackup(current);
+                    break;
                 case "0":
                     inAdmin = false;
                     break;
                 default:
                     System.out.println("Invalid Admin option.");
             }
+        }
+    }
+
+    private void handleAdminDashboardAndBackup(User admin) {
+        System.out.println("\n--- Live System Dashboard (Async Stats + Collections Cache) ---");
+        AtomicReference<DashboardStatsTask.DashboardSnapshot> holder = new AtomicReference<>();
+        AtomicReference<Exception> errHolder = new AtomicReference<>();
+        Thread loader = threadCoordinator.loadDashboardStatsAsync(
+                lostItemDAO, foundItemDAO, matchDAO, claimDAO, cache,
+                holder::set, errHolder::set);
+        try {
+            loader.join(3000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        if (errHolder.get() != null) {
+            System.out.println("Failed loading dashboard stats: " + errHolder.get().getMessage());
+            return;
+        }
+        DashboardStatsTask.DashboardSnapshot snap = holder.get();
+        if (snap != null) {
+            for (Map.Entry<String, Object> entry : snap.getSummary().entrySet()) {
+                System.out.printf("  %-24s : %s%n", entry.getKey(), entry.getValue());
+            }
+        }
+        System.out.println("  Category Counts (TreeMap) : " + cache.getCategoryCounts());
+        System.out.println("  Locations (TreeSet)       : " + cache.getSortedLocations());
+        List<MatchResult> top = cache.getTopMatches(3);
+        System.out.println("  Top Matches (PriorityQ)   : " + (top.isEmpty() ? "None" : top.size() + " candidate(s)"));
+        for (MatchResult m : top) {
+            System.out.println("    " + m.generateSummary());
+        }
+
+        String backup = readLine("Create byte-stream backup of data store (.dat files)? (y/n): ");
+        if (backup.equalsIgnoreCase("y") || backup.equalsIgnoreCase("yes")) {
+            File storeFolder = new File(storageDir);
+            File backupFolder = new File(storeFolder.getParentFile() != null
+                    ? new File(storeFolder.getParentFile(), "backups").getPath()
+                    : "data/backups");
+            String[] dataFiles = {"users.dat", "lost_items.dat", "found_items.dat",
+                    "matches.dat", "claims.dat", "notifications.dat"};
+            int backedUp = 0;
+            long totalBytes = 0L;
+            for (String fileName : dataFiles) {
+                File src = new File(storeFolder, fileName);
+                if (src.exists() && src.isFile()) {
+                    File dest = new File(backupFolder, fileName + ".bak");
+                    try {
+                        long bytes = backupUtil.backupFile(src.getPath(), dest.getPath());
+                        backedUp++;
+                        totalBytes += bytes;
+                    } catch (IOException e) {
+                        System.out.println("  Backup failed for " + fileName + ": " + e.getMessage());
+                    }
+                }
+            }
+            logEvent("Admin " + admin.getUniversityId() + " backed up " + backedUp + " file(s)");
+            System.out.println("Backed up " + backedUp + " file(s) (" + totalBytes + " bytes) -> " + backupFolder.getPath());
         }
     }
 
@@ -787,7 +878,7 @@ public class ConsoleApp {
         return current;
     }
 
-    private String promptCategory() {
+    private String promptCategory() throws InvalidItemException {
         System.out.println("Categories: 1.Wallet  2.ID Card  3.Electronics  4.Books  5.Keys  6.Clothing  7.Accessories  8.Other");
         String input = readLine("Choose number (1-8) or type category name: ");
         try {
@@ -795,6 +886,7 @@ public class ConsoleApp {
             if (idx >= 1 && idx <= CATEGORIES.length) {
                 return CATEGORIES[idx - 1];
             }
+            throw new InvalidItemException("Category number must be between 1 and " + CATEGORIES.length + ".");
         } catch (NumberFormatException ignored) {
             // Treat as custom category name
         }

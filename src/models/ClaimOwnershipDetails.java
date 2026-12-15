@@ -2,8 +2,8 @@ package models;
 
 /**
  * Structured ownership verification questionnaire answers submitted by a student
- * when claiming a FoundItem. Serializes cleanly into claims.proof_description
- * so existing database schema and constraints remain backward-compatible.
+ * when claiming a FoundItem. Serializes cleanly into Claim.proofDescription
+ * for file-backed storage compatibility.
  */
 public class ClaimOwnershipDetails {
 

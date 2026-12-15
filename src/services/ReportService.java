@@ -35,11 +35,18 @@ public class ReportService {
     public int[][] buildCategoryStatusMatrix(List<LostItem> lostItems,
                                              List<FoundItem> foundItems,
                                              List<String> categories) {
-        int[][] matrix = new int[categories.size()][4];
-        for (int row = 0; row < categories.size(); row++) {
-            String cat = categories.get(row);
-            for (LostItem lost : lostItems) {
-                if (cat.equalsIgnoreCase(lost.getCategory())) {
+        List<String> safeCategories = categories != null ? categories : java.util.Collections.emptyList();
+        List<LostItem> safeLost = lostItems != null ? lostItems : java.util.Collections.emptyList();
+        List<FoundItem> safeFound = foundItems != null ? foundItems : java.util.Collections.emptyList();
+
+        int[][] matrix = new int[safeCategories.size()][4];
+        for (int row = 0; row < safeCategories.size(); row++) {
+            String cat = safeCategories.get(row);
+            if (cat == null) {
+                continue;
+            }
+            for (LostItem lost : safeLost) {
+                if (lost != null && cat.equalsIgnoreCase(lost.getCategory())) {
                     if (lost.getStatus() == ItemStatus.RETURNED) {
                         matrix[row][3]++;
                     } else if (lost.getStatus() == ItemStatus.CLAIMED) {
@@ -49,8 +56,8 @@ public class ReportService {
                     }
                 }
             }
-            for (FoundItem found : foundItems) {
-                if (cat.equalsIgnoreCase(found.getCategory())) {
+            for (FoundItem found : safeFound) {
+                if (found != null && cat.equalsIgnoreCase(found.getCategory())) {
                     if (found.getStatus() == ItemStatus.RETURNED) {
                         matrix[row][3]++;
                     } else if (found.getStatus() == ItemStatus.CLAIMED) {
@@ -72,28 +79,34 @@ public class ReportService {
                                                   List<MatchResult> matches,
                                                   List<Claim> claims,
                                                   List<String> categories) {
-        int[][] matrix = buildCategoryStatusMatrix(lostItems, foundItems, categories);
-        long highMatches = matches.stream().filter(m -> m.getMatchLevel() == MatchLevel.HIGH).count();
-        long approvedClaims = claims.stream().filter(c -> c.getStatus() == ClaimStatus.APPROVED).count();
-        long pendingClaims = claims.stream().filter(c -> c.getStatus() == ClaimStatus.PENDING).count();
+        List<LostItem> safeLost = lostItems != null ? lostItems : java.util.Collections.emptyList();
+        List<FoundItem> safeFound = foundItems != null ? foundItems : java.util.Collections.emptyList();
+        List<MatchResult> safeMatches = matches != null ? matches : java.util.Collections.emptyList();
+        List<Claim> safeClaims = claims != null ? claims : java.util.Collections.emptyList();
+        List<String> safeCategories = categories != null ? categories : java.util.Collections.emptyList();
+
+        int[][] matrix = buildCategoryStatusMatrix(safeLost, safeFound, safeCategories);
+        long highMatches = safeMatches.stream().filter(m -> m != null && m.getMatchLevel() == MatchLevel.HIGH).count();
+        long approvedClaims = safeClaims.stream().filter(c -> c != null && c.getStatus() == ClaimStatus.APPROVED).count();
+        long pendingClaims = safeClaims.stream().filter(c -> c != null && c.getStatus() == ClaimStatus.PENDING).count();
 
         StringBuilder sb = new StringBuilder();
         sb.append("====================================================================\n");
         sb.append("       SMART CAMPUS LOST & FOUND - RECOVERY & ANALYTICS REPORT      \n");
         sb.append("====================================================================\n");
-        sb.append(String.format("Total Lost Reports   : %d%n", lostItems.size()));
-        sb.append(String.format("Total Found Reports  : %d%n", foundItems.size()));
-        sb.append(String.format("Match Candidates     : %d (High Confidence: %d)%n", matches.size(), highMatches));
+        sb.append(String.format("Total Lost Reports   : %d%n", safeLost.size()));
+        sb.append(String.format("Total Found Reports  : %d%n", safeFound.size()));
+        sb.append(String.format("Match Candidates     : %d (High Confidence: %d)%n", safeMatches.size(), highMatches));
         sb.append(String.format("Ownership Claims     : %d (Approved: %d, Pending: %d)%n",
-                claims.size(), approvedClaims, pendingClaims));
+                safeClaims.size(), approvedClaims, pendingClaims));
         sb.append("--------------------------------------------------------------------\n");
         sb.append(String.format("%-16s | %-11s | %-12s | %-8s | %-8s%n",
                 "Category", "Active Lost", "Active Found", "Claimed", "Returned"));
         sb.append("--------------------------------------------------------------------\n");
 
-        for (int i = 0; i < categories.size(); i++) {
+        for (int i = 0; i < safeCategories.size(); i++) {
             sb.append(String.format("%-16s | %-11d | %-12d | %-8d | %-8d%n",
-                    categories.get(i), matrix[i][0], matrix[i][1], matrix[i][2], matrix[i][3]));
+                    safeCategories.get(i), matrix[i][0], matrix[i][1], matrix[i][2], matrix[i][3]));
         }
         sb.append("====================================================================\n");
         return sb.toString();

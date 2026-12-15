@@ -1,6 +1,6 @@
 # Syllabus Mapping — Programming in Java (Lectures 1–54)
 
-This mapping traces every topic from **Lectures 1–54** to its actual implementation in the repository, clearly distinguishing **Core Application Code** from **Standalone Viva Demonstrations (`src/demos/`)**.
+This mapping traces topics from **Lectures 1–54** to their actual implementation in the active Console + File Persistence codebase, clearly distinguishing **Core Application Code** from **Standalone Viva Demonstrations (`src/demos/`)**.
 
 ---
 
@@ -8,16 +8,16 @@ This mapping traces every topic from **Lectures 1–54** to its actual implement
 
 | Syllabus Topic | Core Application Implementation (File & Method/Symbol) | Standalone Demo (if any) |
 |---|---|---|
-| Classes & Objects | `src/models/User.java`, `Student.java`, `Admin.java`, `LostItem.java`, `FoundItem.java`, `MatchResult.java`, `Claim.java`, `Notification.java` | `src/demos/Phase1VerificationTest.java` |
+| Classes & Objects | `src/models/User.java`, `Student.java`, `Admin.java`, `LostItem.java`, `FoundItem.java`, `PublicFoundItemView.java`, `MatchResult.java`, `Claim.java`, `Notification.java` | `src/demos/Phase1VerificationTest.java` |
 | Methods & Constructors | Overloaded constructors in `User`, `CampusItem`, `LostItem`, `FoundItem`, `MatchResult`, `Claim`, `Notification` | `Phase1VerificationTest.testOopAndPolymorphism()` |
 | `this` keyword | Constructor chaining `this(...)` and field assignment in `User.java`, `CampusItem.java`, `Claim.java` | — |
 | `static` variables & methods | `User.activeSessionUserCount`, `User.getActiveSessionUserCount()`, `CampusItem.totalCreatedInstances`, `MatchLevel.fromScore()`, `MatchingService.WEIGHT_*` | `Phase1VerificationTest.testOopAndPolymorphism()` |
-| Inheritance | `Student` and `Admin` extend `User`; `LostItem` and `FoundItem` extend `CampusItem`; all DAOs extend `BaseDAO` | — |
+| Inheritance | `Student` and `Admin` extend `User`; `LostItem` and `FoundItem` extend `CampusItem`; all 6 DAOs extend `BaseDAO` | — |
 | Method Overriding | `Student`/`Admin.getDashboardTitle()`, `canVerifyClaims()`, `generateSummary()`; `LostItem`/`FoundItem.getReportType()`, `generateSummary()` | — |
 | Method Overloading | `CampusItem.matchesKeyword(String)` & `matchesKeyword(String, boolean)`; `MatchingService.calculateScore(LostItem, FoundItem)` & `calculateScore(LostItem, FoundItem, boolean)` | — |
-| Runtime Polymorphism | `User[]` and `CampusItem[]` dispatch; `UserDAO.mapRowToUser()` returning `Student` or `Admin` as `User`; `RefreshablePanel` in `MainPortalFrame` | `Phase1VerificationTest.testOopAndPolymorphism()` |
-| Abstract Classes & Interfaces | Abstract `User`, `CampusItem`, `BaseDAO`; interfaces `Searchable`, `Reportable`, `Verifiable`, `Repository<T>`, `RefreshablePanel` | — |
-| Encapsulation & Modelling | Private fields with validated getters/setters across all classes in `src/models/` | — |
+| Runtime Polymorphism | `User[]` and `CampusItem[]` dispatch; `UserDAO` returning `Student` or `Admin` as `User` | `Phase1VerificationTest.testOopAndPolymorphism()` |
+| Abstract Classes & Interfaces | Abstract `User`, `CampusItem`, `BaseDAO`; interfaces `Searchable`, `Reportable`, `Verifiable`, `Repository<T>` | — |
+| Encapsulation & Modelling | Private fields with getters/setters across `src/models/` and validation via `ValidationUtil` | — |
 
 ---
 
@@ -25,11 +25,11 @@ This mapping traces every topic from **Lectures 1–54** to its actual implement
 
 | Syllabus Topic | Core Application Implementation | Standalone Demo |
 |---|---|---|
-| Multidimensional Arrays | `ReportService.buildCategoryStatusMatrix()` (`int[][]` category × status); `ReportsAnalyticsPanel` table rows | — |
-| String Immutability & String Pool | Used throughout `ValidationUtil` and `MatchingService` | `src/demos/StringPoolAndImmutabilityDemo.java` (`==` vs `.equals()` vs `.intern()`, concat immutability) |
-| String Comparison & Searching | `equalsIgnoreCase()`, `contains()`, `compareToIgnoreCase()` in `CampusItem.matchesKeyword()`, `MatchingService`, `ItemStreamService` | — |
+| Multidimensional Arrays | `ReportService.buildCategoryStatusMatrix()` (`int[][]` category × status) | — |
+| String Immutability & String Pool | Used throughout `ValidationUtil` and `MatchingService` | `src/demos/StringPoolAndImmutabilityDemo.java` |
+| String Comparison & Searching | `equalsIgnoreCase()`, `contains()`, `compareToIgnoreCase()` in `CampusItem.matchesKeyword()`, `PublicFoundItemView`, `MatchingService`, `ItemStreamService` | — |
 | String Manipulation & Formatting | `trim()`, `toLowerCase()`, `replaceAll()`, `split()` in `MatchingService.normalize()`; `substring()` in `NotificationDAO.insert()`; `String.format()` in `ReportService`, `MatchResult`, `Claim`, `ActivityLogger` | — |
-| `StringBuilder` & `StringBuffer` | `StringBuilder` in `ReportService.generateFormattedRecoveryReport()`, `MatchingService.explainScore()`, `CsvHandler.parseCsvLine()`, `PasswordUtil`; `StringBuffer` in `ReportService.sessionAuditBuffer` & `ActivityLogger.memoryLog` | `StringPoolAndImmutabilityDemo.java` |
+| `StringBuilder` & `StringBuffer` | `StringBuilder` in `ReportService.generateFormattedRecoveryReport()`, `MatchingService.explainScore()`, `BaseDAO.joinCells()`, `CsvHandler.parseCsvLine()`; `StringBuffer` in `ReportService.sessionAuditBuffer` & `ActivityLogger.memoryLog` | `StringPoolAndImmutabilityDemo.java` |
 | Wrapper Classes (`Integer`, `Double`, `Boolean`) | `MatchResult` (`Integer matchId/lostId/foundId`, `Double matchScore`, `Boolean adminReviewed`); `Claim` (`Integer lostId/reviewedBy`); `FoundItem` (`Boolean handedToSecurity`); `Notification` (`Boolean read`); `CampusDataCache.getDashboardSummary()` | — |
 
 ---
@@ -38,11 +38,11 @@ This mapping traces every topic from **Lectures 1–54** to its actual implement
 
 | Syllabus Topic | Core Application Implementation | Standalone Demo |
 |---|---|---|
-| Checked & Unchecked Exceptions | Checked: `InvalidItemException`, `UserNotFoundException`, `DuplicateReportException`, `InvalidClaimException`, `DatabaseException` (`src/exceptions/`); Unchecked: `IllegalArgumentException` in `ValidationUtil.validateEmail()`, `PasswordUtil` | `src/demos/ExceptionPropagationDemo.java` |
-| `try`, `catch`, `finally` | `PasswordUtil.pbkdf2()` (`finally` clears char array); `Phase2VerificationTest`/`Phase3VerificationTest`/`Phase4VerificationTest` cleanup `finally` blocks | `Phase1VerificationTest.testExceptionsAndValidation()` |
-| Multi-catch | `PasswordUtil.pbkdf2()` (`NoSuchAlgorithmException | InvalidKeySpecException`); `Phase1VerificationTest` (`InvalidClaimException | IllegalArgumentException`) | — |
-| Exception Propagation (`throw` / `throws`) | `ValidationUtil`, all `*DAO` classes (`throw wrapSqlException(...)`), `AuthService`, `ClaimService`, `MatchingService` | `src/demos/ExceptionPropagationDemo.java` (`layerOne -> layerTwo -> layerThree`) |
-| Input Validation & Test Cases | `ValidationUtil.java` (`validateItem`, `parseDateStrict`, `validateEmail`, `validateClaimProof`); verification suites `Phase1VerificationTest`..`Phase6ADemosVerificationTest` | — |
+| Checked & Unchecked Exceptions | Checked: `InvalidItemException`, `UserNotFoundException`, `DuplicateReportException`, `InvalidClaimException`, `StorageException` (`src/exceptions/`); Unchecked: `IllegalArgumentException` in `ValidationUtil`, `PasswordUtil` | `src/demos/ExceptionPropagationDemo.java` |
+| `try`, `catch`, `finally` | `PasswordUtil.pbkdf2()` (`finally` clears char array); verification suites' cleanup `finally` blocks | `Phase1VerificationTest.testExceptionsAndValidation()` |
+| Multi-catch | `PasswordUtil.pbkdf2()` (`NoSuchAlgorithmException \| InvalidKeySpecException`); `Phase1VerificationTest` (`InvalidClaimException \| IllegalArgumentException`) | — |
+| Exception Propagation (`throw` / `throws`) | `ValidationUtil`, `BaseDAO` / `*DAO` (`StorageException`), `AuthService`, `ClaimService`, `MatchingService` | `src/demos/ExceptionPropagationDemo.java` |
+| Input Validation & Test Cases | `ValidationUtil.java` (`validateItem`, `parseDateStrict`, `validateEmail`, `validatePhone`, `validatePlainPassword`, `validateClaimProof`); 4 suites in `src/demos/` | — |
 
 ---
 
@@ -50,17 +50,17 @@ This mapping traces every topic from **Lectures 1–54** to its actual implement
 
 | Syllabus Topic | Core Application Implementation | Standalone Demo |
 |---|---|---|
-| `ArrayList` | `CampusDataCache.lostItems` / `foundItems`, `CsvHandler.CsvImportResult.items`, all DAO `findAll()` methods | — |
+| `ArrayList` | `CampusDataCache.lostItems` / `foundItems`, `CsvHandler.CsvImportResult.items`, all DAO internal lists & `findAll()` | — |
 | `LinkedList` | `CampusDataCache.notificationHistory` (`LinkedList<Notification>`) and `pendingClaimsQueue` (`Queue` backed by `LinkedList`) | — |
-| `HashSet` | `CampusDataCache.activeReportKeys`, `MatchingService.jaccardTokenOverlap()` | — |
+| `HashSet` | `CampusDataCache.activeReportKeys`, `MatchingService.jaccardTokenOverlap()`, `ConsoleApp.handleFindMatches()` | — |
 | `LinkedHashSet` | `CampusDataCache.categories` (preserves insertion order) | — |
 | `TreeSet` | `CampusDataCache.sortedLocations` (case-insensitive sorted unique campus locations) | — |
-| `HashMap` | `CampusDataCache.lostById` / `foundById`, `MatchesPanel.lostMap` / `foundMap` | — |
-| `LinkedHashMap` | `CampusDataCache.getDashboardSummary()`, `InMemoryItemRepository.storage`, `TokenConfigParser.parseConfigFile()`, `MainPortalFrame.navButtons` | — |
+| `HashMap` | `CampusDataCache.lostById` / `foundById`, `ConsoleApp.handleFindMatches()` | — |
+| `LinkedHashMap` | `CampusDataCache.getDashboardSummary()`, `InMemoryItemRepository.storage`, `TokenConfigParser.parseConfigFile()` | — |
 | `TreeMap` | `CampusDataCache.getCategoryCounts()` (sorted category frequencies) | — |
 | `Queue` & `Deque` | `CampusDataCache.pendingClaimsQueue` (`Queue<Claim>`), `CampusDataCache.recentActivities` (`Deque<String>` via `ArrayDeque`) | — |
 | `PriorityQueue` | `CampusDataCache.matchPriorityQueue` (`PriorityQueue<MatchResult>`) ordering highest score first | — |
-| `Iterator` & `ListIterator` | `CampusDataCache.pruneMatchesBelowThreshold()` uses `Iterator.remove()` | `src/demos/ListIteratorDemo.java` (bidirectional `hasNext`/`hasPrevious`, `set`, `add`) |
+| `Iterator` & `ListIterator` | `CampusDataCache.pruneMatchesBelowThreshold()` uses `Iterator.remove()` | `src/demos/ListIteratorDemo.java` |
 | `Comparable` & `Comparator` | `CampusItem.compareTo()`, `MatchResult.compareTo()`; `CampusDataCache.BY_CATEGORY_THEN_DATE`, `BY_NAME` | — |
 | `Collections` utility methods | `Collections.sort()`, `Collections.reverse()`, `Collections.frequency()`, `Collections.max()`, `Collections.synchronizedList()` | — |
 
@@ -71,22 +71,17 @@ This mapping traces every topic from **Lectures 1–54** to its actual implement
 | Syllabus Topic | Core Application Implementation | Standalone Demo |
 |---|---|---|
 | `Thread` & `Runnable` | `BackgroundMatcherThread extends Thread`, `NotificationConsumerThread extends Thread`, `DashboardStatsTask implements Runnable`, `NotificationProducerTask implements Runnable` | `src/demos/ThreadLifecycleAndRaceDemo.java` |
-| `start()` vs `run()`, `sleep()`, `join()`, `interrupt()` | `ThreadCoordinator` (`start()`, `join(timeout)`, `interrupt()`), `BackgroundMatcherThread.requestCancel()` | `ThreadLifecycleAndRaceDemo.java` (`run()` on `main` vs `start()` on worker; `sleep()`; `getState()`) |
-| Thread Lifecycle, Daemon Threads, Priorities | `NotificationConsumerThread(..., daemon=true)`, `BackgroundMatcherThread.setPriority(Thread.NORM_PRIORITY)` | `ThreadLifecycleAndRaceDemo.java` (`NEW -> RUNNABLE -> TIMED_WAITING -> TERMINATED`) |
-| Race Conditions, Critical Sections, `synchronized`, Intrinsic Locks | `BackgroundMatcherThread.MATCH_LOCK`, `CampusDataCache` `synchronized` methods, `ActivityLogger.log()`, `NotificationBroker` | `ThreadLifecycleAndRaceDemo.java` (unsynchronized vs `synchronized` counter) |
+| `start()` vs `run()`, `sleep()`, `join()`, `interrupt()` | `ThreadCoordinator` (`start()`, `join(timeout)`, `interrupt()`), `BackgroundMatcherThread.requestCancel()`, `ConsoleApp.handleAdminDashboardAndBackup()` | `ThreadLifecycleAndRaceDemo.java` |
+| Thread Lifecycle, Daemon Threads, Priorities | `NotificationConsumerThread(..., daemon=true)`, `BackgroundMatcherThread.setPriority(Thread.NORM_PRIORITY)` | `ThreadLifecycleAndRaceDemo.java` |
+| Race Conditions, Critical Sections, `synchronized`, Intrinsic Locks | `BackgroundMatcherThread.MATCH_LOCK`, `CampusDataCache` & `*DAO` `synchronized` methods, `ActivityLogger.log()`, `NotificationBroker` | `ThreadLifecycleAndRaceDemo.java` |
 | Atomicity & Visibility (`volatile`) | `BackgroundMatcherThread.matchingRunning` & `cancelled`, `NotificationBroker.shutdownRequested`, `DashboardStatsTask.snapshot` | — |
-| `wait()`, `notify()`, `notifyAll()`, Producer-Consumer | `NotificationBroker.publish()`, `take()`, `requestShutdown()` (`wait()` + `notifyAll()`), `NotificationProducerTask` + `NotificationConsumerThread` | — |
-| Swing EDT Safety | `SwingUtilities.invokeLater()` in `Main.java` and `DashboardPanel`; `SwingWorker` in `UiTheme.runAsync()` | — |
+| `wait()`, `notifyAll()`, Producer-Consumer | `NotificationBroker.publish()`, `take()`, `requestShutdown()`, `NotificationProducerTask` + `NotificationConsumerThread` | — |
 
 ---
 
-## Lectures 34–42: JDBC & Database Programming
+## Lectures 34–42: Persistence Architecture Note (File Handling replacing JDBC)
 
-| Syllabus Topic | Core Application Implementation | Standalone Demo |
-|---|---|---|
-| RDBMS, JDBC Architecture, Drivers, URL, `DriverManager`, `Connection` | `src/database/DBConnection.java` (`com.mysql.cj.jdbc.Driver`, `DriverManager.getConnection()`, `loadConfig()`, `testConnection()`) | — |
-| `Statement` vs `PreparedStatement` | `PreparedStatement` with `?` parameter binding in `UserDAO`, `LostItemDAO`, `FoundItemDAO`, `MatchDAO`, `ClaimDAO`, `NotificationDAO`; `Statement.RETURN_GENERATED_KEYS` | `src/demos/StatementVsPreparedStatementDemo.java` (static `Statement` vs SQLi-safe `PreparedStatement`) |
-| `executeQuery()`, `executeUpdate()`, CRUD, `ResultSet`, Typed Getters, Object Mapping, `try-with-resources` | All 6 DAO classes in `src/dao/` + `BaseDAO` | `Phase2VerificationTest.java`, `Phase3VerificationTest.java` |
+- The active console application replaces JDBC/MySQL with Core Java UTF-8 file persistence in `src/dao/BaseDAO.java` and `data/store/*.dat` so the project runs standalone with zero external JARs or MySQL server setup. Legacy JDBC/MySQL SQL scripts (`sql/schema.sql`, `sql/setup_user.sql`) and the archived Swing+JDBC prototype (`backup_swing_mysql/`) remain in the repository for reference.
 
 ---
 
@@ -94,10 +89,10 @@ This mapping traces every topic from **Lectures 1–54** to its actual implement
 
 | Syllabus Topic | Core Application Implementation | Standalone Demo |
 |---|---|---|
-| Lambda Expressions & Functional Interfaces | `ItemStreamService.ItemFilterRule<T>` (`@FunctionalInterface`), `UiTheme.SwingTask<T>`, `StatementBinder`, action listeners in `src/gui/` | — |
-| Method References | `CampusItem::getCategory`, `CampusItem::getEventDate`, `rule::test`, `statusLabel::setText`, `context::shutdown` | — |
-| `filter()`, `map()`, `sorted()`, `distinct()`, `limit()`, `skip()`, `collect()`, `groupingBy()` | `ItemStreamService.java` (`filterByCategory`, `searchByLocation`, `sortByDateNewestFirst`, `getDistinctCategories`, `getPaginatedItems`, `getHighConfidenceMatches`, `countByCategory`) | — |
-| Lazy Evaluation | — | `src/demos/StreamLazyEvaluationDemo.java` (proves zero intermediate calls before terminal `findFirst()` and short-circuiting) |
+| Lambda Expressions & Functional Interfaces | `ItemStreamService.ItemFilterRule<T>` (`@FunctionalInterface`), lambdas in `ConsoleApp` (`handleViewSearchLostItems`, notification handler, `DashboardStatsTask` callbacks) | — |
+| Method References | `CampusItem::getCategory`, `CampusItem::getEventDate`, `Objects::nonNull`, `rule::test` | — |
+| `filter()`, `map()`, `sorted()`, `distinct()`, `limit()`, `skip()`, `collect()`, `groupingBy()` | `ItemStreamService.java`, `ReportService.java` | — |
+| Lazy Evaluation | — | `src/demos/StreamLazyEvaluationDemo.java` |
 
 ---
 
@@ -106,7 +101,7 @@ This mapping traces every topic from **Lectures 1–54** to its actual implement
 | Syllabus Topic | Core Application Implementation | Standalone Demo |
 |---|---|---|
 | Generic Classes & Interfaces | `ServiceResponse<T>`, `Repository<T extends CampusItem>`, `InMemoryItemRepository<T extends CampusItem>`, `CsvHandler.CsvImportResult<T>`, `ItemStreamService.ItemFilterRule<T>` | — |
-| Generic Methods & Diamond Operator `<>` | `GenericCollectionUtils.<T>filterList()`, `UiTheme.<T>runAsync()`, `new ArrayList<>()`, `new ServiceResponse<>()` | — |
+| Generic Methods & Diamond Operator `<>` | `GenericCollectionUtils.<T>filterList()`, `new ArrayList<>()`, `new ServiceResponse<>()` | — |
 | Bounded Types & Wildcards (`? extends`, `? super`) | `Repository<T extends CampusItem>`, `GenericCollectionUtils.extractSummaries(List<? extends CampusItem>)`, `copyLostItems(List<? super LostItem>, List<LostItem>)`, `ItemStreamService.getDistinctCategories(List<? extends CampusItem>)` | — |
 
 ---
@@ -115,7 +110,7 @@ This mapping traces every topic from **Lectures 1–54** to its actual implement
 
 | Syllabus Topic | Core Application Implementation | Standalone Demo |
 |---|---|---|
-| Byte Streams (`FileInputStream`, `FileOutputStream`) | `ByteStreamBackupUtil.backupFile()`, `DBConnection.loadConfig()` (`FileInputStream`) | — |
-| Character Streams (`FileReader`, `FileWriter`, `BufferedReader`, `BufferedWriter`) | `CsvHandler`, `ReportFileExporter`, `ActivityLogger` | — |
+| Byte Streams (`FileInputStream`, `FileOutputStream`) | `ByteStreamBackupUtil.backupFile()` (wired into Admin Option `6` in `ConsoleApp`) | — |
+| Character Streams (`FileReader`, `FileWriter`, `BufferedReader`, `BufferedWriter`) | `BaseDAO`, `CsvHandler`, `ReportFileExporter`, `ActivityLogger` | — |
 | `StreamTokenizer` | `TokenConfigParser.parseConfigFile()` | — |
-| CSV Read/Write, Validation, Collection Import/Export, `try-with-resources` | `CsvHandler.exportLostItems()`, `exportFoundItems()`, `importLostItems()`, `importFoundItems()` (parses into `ArrayList<T>` with row error collection) | `Phase4VerificationTest.java` |
+| CSV Read/Write, Validation, Collection Import/Export, `try-with-resources` | `CsvHandler` (`ArrayList<T>` + row errors), `BaseDAO` | `ComprehensiveVerificationTest.java` |

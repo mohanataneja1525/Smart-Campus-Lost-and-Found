@@ -1,6 +1,8 @@
 # System Architecture
 
-The **Smart Campus Lost & Found Management System** follows a layered Core Java architecture separating Swing presentation, business services, caching/generics, concurrency, file I/O, data access (JDBC DAOs), and MySQL persistence.
+The **Smart Campus Lost & Found Management System (Console Edition)** follows a layered Core Java architecture separating terminal presentation (`ConsoleApp`), business services, in-memory collections/generics, concurrency, file handling utilities, and file-backed DAOs (`data/store/*.dat`).
+
+*(Legacy Swing + MySQL prototype files are archived in `backup_swing_mysql/` and `sql/` and are not used at runtime.)*
 
 ---
 
@@ -8,27 +10,21 @@ The **Smart Campus Lost & Found Management System** follows a layered Core Java 
 
 ```mermaid
 flowchart TD
-    UI["Presentation Layer (src/gui/ + src/Main.java)<br/>LoginFrame, RegisterFrame, MainPortalFrame,<br/>DashboardPanel, ReportItemPanel, BrowseItemsPanel,<br/>MatchesPanel, ClaimsPanel, NotificationsPanel,<br/>ReportsAnalyticsPanel, CsvImportExportPanel"]
-
-    CTX["AppContext & UiTheme (SwingWorker EDT Async)"]
+    UI["Presentation Layer (src/Main.java + src/console/ConsoleApp.java)<br/>Menu-driven Scanner CLI (Options 0-12 & Admin 0-6)"]
 
     SRV["Service Layer (src/services/)<br/>AuthService, ItemService, MatchingService,<br/>ClaimService, ItemStreamService, ReportService"]
 
-    SUP["Supporting Core Layers<br/>collections/CampusDataCache | generics/ServiceResponse & Repository<br/>threads/ThreadCoordinator & NotificationBroker<br/>filehandling/CsvHandler, ReportFileExporter, ActivityLogger, ByteStreamBackupUtil, TokenConfigParser<br/>utilities/PasswordUtil & ValidationUtil | exceptions/*"]
+    SUP["Supporting Core Layers<br/>collections/CampusDataCache | generics/ServiceResponse & Repository<br/>threads/ThreadCoordinator, BackgroundMatcherThread, DashboardStatsTask, NotificationBroker<br/>filehandling/CsvHandler, ReportFileExporter, ActivityLogger, ByteStreamBackupUtil, TokenConfigParser<br/>utilities/PasswordUtil & ValidationUtil | exceptions/*"]
 
     DAO["DAO Layer (src/dao/)<br/>BaseDAO, UserDAO, LostItemDAO, FoundItemDAO,<br/>MatchDAO, ClaimDAO, NotificationDAO"]
 
-    DB["Database Layer (src/database/DBConnection.java)<br/>Reads db.properties + MySQL Connector/J 9.0.0"]
+    STORE[("Local UTF-8 File Store (data/store/*.dat)<br/>users.dat, lost_items.dat, found_items.dat,<br/>matches.dat, claims.dat, notifications.dat")]
 
-    MYSQL[("MySQL 8.0: smart_campus_db<br/>users, lost_items, found_items,<br/>matches, claims, notifications")]
-
-    UI --> CTX
-    CTX --> SRV
-    CTX --> SUP
+    UI --> SRV
+    UI --> SUP
     SRV --> SUP
     SRV --> DAO
-    DAO --> DB
-    DB --> MYSQL
+    DAO --> STORE
 ```
 
 ---
@@ -37,25 +33,24 @@ flowchart TD
 
 | Package | Responsibility | Key Classes |
 |---|---|---|
-| `default` | Swing entry point, Look & Feel, config check, shutdown hook | `Main` |
-| `gui` | Desktop Swing UI, reusable styling/async `SwingWorker` helpers, shared context | `AppContext`, `UiTheme`, `LoginFrame`, `RegisterFrame`, `MainPortalFrame`, `*Panel` |
-| `services` | Business rules, RBAC enforcement, 100-point scoring, Streams, 2D analytics | `AuthService`, `ItemService`, `MatchingService`, `ClaimService`, `ItemStreamService`, `ReportService` |
-| `collections` | In-memory cache, indices, FIFO claim queue, `PriorityQueue` matches, activity deque | `CampusDataCache` |
+| *(default)* | Terminal entry point (`Scanner` + `try-with-resources`) | `Main` |
+| `console` | Menu-driven console interface, role-based routing, prompt validation | `ConsoleApp` |
+| `services` | Business rules, RBAC enforcement, 100-pt scoring, Streams, 2D analytics | `AuthService`, `ItemService`, `MatchingService`, `ClaimService`, `ItemStreamService`, `ReportService` |
+| `collections` | In-memory cache, $O(1)$ ID maps, FIFO claim queue, `PriorityQueue` matches, activity deque | `CampusDataCache` |
 | `generics` | Type-safe generic responses, bounded repository contract, wildcard helpers | `ServiceResponse<T>`, `Repository<T>`, `InMemoryItemRepository<T>`, `GenericCollectionUtils` |
 | `threads` | Background matching, async dashboard loading, Producer-Consumer (`wait`/`notifyAll`) | `ThreadCoordinator`, `BackgroundMatcherThread`, `DashboardStatsTask`, `NotificationBroker`, `NotificationProducerTask`, `NotificationConsumerThread` |
-| `filehandling` | Character & byte streams, CSV I/O, `StreamTokenizer`, report export, audit log | `CsvHandler`, `ReportFileExporter`, `ByteStreamBackupUtil`, `TokenConfigParser`, `ActivityLogger` |
-| `dao` | JDBC CRUD via `PreparedStatement` and `try-with-resources` | `BaseDAO`, `UserDAO`, `LostItemDAO`, `FoundItemDAO`, `MatchDAO`, `ClaimDAO`, `NotificationDAO` |
-| `database` | External `db.properties` loading and `DriverManager` connections | `DBConnection` |
-| `models` | Domain entities, interfaces, enums, `Comparable` natural ordering | `User`, `Student`, `Admin`, `CampusItem`, `LostItem`, `FoundItem`, `MatchResult`, `Claim`, `Notification` |
-| `exceptions` | Domain-specific checked exceptions | `InvalidItemException`, `UserNotFoundException`, `DuplicateReportException`, `InvalidClaimException`, `DatabaseException` |
-| `utilities` | Salted `PBKDF2WithHmacSHA256` hashing and input validation | `PasswordUtil`, `ValidationUtil` |
-| `demos` | Phase 1–6A verification suites and standalone viva syllabus demos | `Phase1VerificationTest`..`Phase6ADemosVerificationTest`, 6 `*Demo` classes |
+| `filehandling` | Character & byte streams, CSV I/O, `StreamTokenizer`, report export, byte backup, audit log | `CsvHandler`, `ReportFileExporter`, `ByteStreamBackupUtil`, `TokenConfigParser`, `ActivityLogger` |
+| `dao` | Synchronized `ArrayList` + escaped pipe-delimited UTF-8 `.dat` file persistence | `BaseDAO`, `UserDAO`, `LostItemDAO`, `FoundItemDAO`, `MatchDAO`, `ClaimDAO`, `NotificationDAO` |
+| `models` | Domain entities, interfaces, enums, `PublicFoundItemView`, `Comparable` natural ordering | `User`, `Student`, `Admin`, `CampusItem`, `LostItem`, `FoundItem`, `PublicFoundItemView`, `MatchResult`, `Claim`, `ClaimOwnershipDetails`, `AdminClaimReviewData`, `Notification` |
+| `exceptions` | Domain-specific checked exceptions | `InvalidItemException`, `UserNotFoundException`, `DuplicateReportException`, `InvalidClaimException`, `StorageException` |
+| `utilities` | Salted `PBKDF2WithHmacSHA256` hashing and strict input validation | `PasswordUtil`, `ValidationUtil` |
+| `demos` | Automated verification suites and standalone Java concept demos | `Phase1VerificationTest`, `Phase6ADemosVerificationTest`, `ConsoleAppVerificationTest`, `ComprehensiveVerificationTest`, 5 `*Demo` classes |
 
 ---
 
 ## 3. Key Architectural Rules Enforced
 
-1. **No SQL in GUI:** All Swing screens communicate only with services/DAOs via `AppContext`; `ResultSet` and SQL live strictly in `src/dao/`.
-2. **EDT Thread Safety:** Long-running database/file tasks run in `SwingWorker` (`UiTheme.runAsync`), `DashboardStatsTask` (`SwingUtilities.invokeLater`), or `BackgroundMatcherThread`.
-3. **Advisory Matching Only:** `MatchingService` never sets `status = RETURNED`; only `ClaimService.verifyClaim(...)` executed by an `Admin` (`canVerifyClaims() == true`) transitions items to `RETURNED`.
-4. **Externalized Credentials:** `DBConnection` reads `db.properties` at runtime and never stores credentials in source code.
+1. **No Persistence Logic in Console UI:** `ConsoleApp` delegates business rules and persistence through services and DAOs; all `.dat` serialization lives inside `src/dao/`.
+2. **Limited Public Information Policy:** Student Found-item queries go through `ItemService.getPublicFoundItems()` returning `PublicFoundItemView` (stripping confidential descriptions, storage desk, exact room, and finder ID).
+3. **Advisory Matching Only:** `MatchingService` never sets `status = RETURNED`; only `ClaimService.verifyClaim(...)` executed by an `Admin` (`canVerifyClaims() == true`) transitions items to `RETURNED` and auto-closes competing `PENDING` claims.
+4. **Thread Safety & Resource Management:** DAOs and `CampusDataCache` synchronize state access; all streams use `try-with-resources`; `ThreadCoordinator` shuts down background workers cleanly on exit.
